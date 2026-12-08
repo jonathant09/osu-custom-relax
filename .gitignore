@@ -1,0 +1,8 @@
+bin/
+obj/
+out/
+.vs/
+.idea/
+*.user
+.claude/settings.local.json
+CLAUDE.local.md
