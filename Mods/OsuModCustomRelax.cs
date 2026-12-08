@@ -66,17 +66,8 @@ namespace osu.Game.Rulesets.CustomRelax.Mods
 
         public override LocalisableString Description => @"You don't need to click. Give your clicking/tapping fingers a break from the heat of things.";
 
-        public override Type[] IncompatibleMods => base.IncompatibleMods.Concat(incompatibleMods).ToArray();
-
-        // Looked up by name: Magnetised was internal in older lazer versions, so referencing it directly would stop
-        // the ruleset building (and loading) for them.
-        private static readonly Type[] incompatibleMods = new[]
-        {
-            typeof(OsuModAutopilot),
-            typeof(OsuRuleset).Assembly.GetType("osu.Game.Rulesets.Osu.Mods.OsuModMagnetised"),
-            typeof(OsuModAlternate),
-            typeof(OsuModSingleTap),
-        }.OfType<Type>().ToArray();
+        public override Type[] IncompatibleMods =>
+            base.IncompatibleMods.Concat(new[] { typeof(OsuModAutopilot), typeof(OsuModMagnetised), typeof(OsuModAlternate), typeof(OsuModSingleTap) }).ToArray();
 
         /// <summary>
         /// lazer's Relax lead-in: how early before a hitobject's start time to start considering it.

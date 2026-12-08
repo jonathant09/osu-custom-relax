@@ -1,16 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- .NET 8, so lazer versions from before its move to .NET 10 (2026.916) can load it too. Newer ones run it as is. -->
-    <TargetFramework>net8.0</TargetFramework>
+    <!-- .NET 10, like lazer since 2026.916. -->
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AssemblyName>osu.Game.Rulesets.CustomRelax</AssemblyName>
     <RootNamespace>osu.Game.Rulesets.CustomRelax</RootNamespace>
-    <!-- The osu! packages on NuGet it's built against: the oldest lazer it supports, the first on .NET 8. With
-         AnyLazerVersion.targets the DLL also loads in every newer lazer, which tools/CompatCheck checks. -->
-    <OsuVersion Condition="'$(OsuVersion)' == ''">2024.312.0</OsuVersion>
-    <MinLazerVersion>2024.312.0</MinLazerVersion>
+    <!-- The osu! packages on NuGet it's built against: the newest, so every part of osu! it hands on (tachyon's
+         results screen included) is there. With AnyLazerVersion.targets the DLL also loads in older lazer versions,
+         back to MinLazerVersion, which tools/CompatCheck checks. -->
+    <OsuVersion Condition="'$(OsuVersion)' == ''">2026.1204.0</OsuVersion>
+    <MinLazerVersion>2026.916.0</MinLazerVersion>
     <RulesetsDir Condition="'$(RulesetsDir)' == ''">$(APPDATA)\osu\rulesets</RulesetsDir>
     <!-- NuGet audit flags some of lazer's own dependencies (ImageSharp, AutoMapper). They're only compiled against and
          are never shipped: the release is this ruleset's DLL alone, and it runs on the user's own lazer. -->

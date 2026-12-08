@@ -49,10 +49,14 @@ gh attestation verify osu.Game.Rulesets.CustomRelax.dll --repo jonathant09/osu-c
 
 ### Which lazer version?
 
-Any from **2024.312.0** (March 2024) on, release or tachyon: the same DLL works in all of them. Every build is
-checked against a range of lazer versions, from that one to the newest, and the check runs again every week to catch
-new lazer versions. A future lazer update could still change something the ruleset uses; if it stops showing up in
-the toolbar after an update, check for a newer release.
+Any from **2026.916.0** (September 2026) on, release or tachyon: the same DLL works in all of them. Older versions
+can't load it, since they run on .NET 8. Every build is checked against a range of lazer versions, from 2026.916.0 to
+the newest, and the check runs again every week to catch new lazer versions. A future lazer update could still change
+something the ruleset uses; if it stops showing up in the toolbar after an update, check for a newer release.
+
+**Updating from v1.1.0 or older** and it never showed up? Those versions weren't added by lazer if another custom
+ruleset (even one you've since deleted) was there first. From v1.2.0 that no longer matters: install it and restart
+lazer.
 
 ## How to play it
 
@@ -143,13 +147,15 @@ On macOS or Linux, pass your `rulesets` folder:
 dotnet build -c Release -p:Install=true -p:RulesetsDir="$HOME/.local/share/osu/rulesets"
 ```
 
-Or build without `-p:Install=true` and copy `bin/Release/net8.0/osu.Game.Rulesets.CustomRelax.dll` yourself.
+Or build without `-p:Install=true` and copy `bin/Release/net10.0/osu.Game.Rulesets.CustomRelax.dll` yourself.
 
 ### How it works in every lazer version
 
-- It's built for .NET 8, which lazer used until 2026.916; lazer on .NET 10 runs it as is.
-- It's built against the oldest lazer it supports (`OsuVersion` in the `.csproj`), so it only uses what that version
-  already had.
+- It's built against the newest osu! packages (`OsuVersion` in the `.csproj`), so it hands on every part of osu!,
+  tachyon's new results screen included. Older lazer versions never ask for what they don't have, so that doesn't
+  matter there; everything it does call exists back to 2026.916.
+- It reports the running lazer's ruleset API version as its own, so a lazer update that bumps it doesn't turn the
+  ruleset away when nothing it uses changed.
 - After compiling, `tools/ClearReferenceVersions.cs` makes the DLL accept any version of lazer's assemblies
   (`AnyLazerVersion.targets` says why). Without that, a ruleset built for a newer lazer doesn't load in an older one.
 
@@ -159,11 +165,11 @@ Or build without `-p:Install=true` and copy `bin/Release/net8.0/osu.Game.Ruleset
 so it finds anything that version doesn't have. Against a version on NuGet, or your installed lazer:
 
 ```powershell
-dotnet run -c Release --project tools/CompatCheck -p:OsuVersion=2026.1124.0 -- bin/Release/net8.0/osu.Game.Rulesets.CustomRelax.dll
+dotnet run -c Release --project tools/CompatCheck -p:OsuVersion=2026.1124.0 -- bin/Release/net10.0/osu.Game.Rulesets.CustomRelax.dll
 ```
 
 ```powershell
-dotnet run -c Release --project tools/CompatCheck -p:LazerDir="$env:LOCALAPPDATA\osulazer\current" -- bin/Release/net8.0/osu.Game.Rulesets.CustomRelax.dll
+dotnet run -c Release --project tools/CompatCheck -p:LazerDir="$env:LOCALAPPDATA\osulazer\current" -- bin/Release/net10.0/osu.Game.Rulesets.CustomRelax.dll
 ```
 
 GitHub Actions runs it against a range of versions on every push and every week.
@@ -174,14 +180,14 @@ Push a version tag; GitHub Actions builds the DLL from NuGet and publishes the r
 attestation:
 
 ```powershell
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 ## Files
 
-- `CustomRelaxRuleset.cs`: the ruleset. It inherits osu! and replaces Relax in the mod list. It sets
-  `OnlineID = -1` so lazer treats it as its own ruleset rather than a copy of osu!.
+- `CustomRelaxRuleset.cs`: the ruleset. It hands everything to lazer's osu! ruleset and replaces Relax in the mod
+  list. It doesn't inherit osu!'s ruleset: lazer would then add it only if no other custom ruleset was there first.
 - `RelaxRulesetIcon.cs`: the ruleset icon, lazer's Relax hand enlarged to the size of the other ruleset icons with
   "RX" under it.
 - `Mods/OsuModCustomRelax.cs`: the mod, based on lazer's `OsuModRelax` (MIT licence, ppy Pty Ltd).

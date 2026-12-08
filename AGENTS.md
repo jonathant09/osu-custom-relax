@@ -6,14 +6,18 @@ the settings do, and how to build, install and release.
 - Build and install locally (lazer closed): `dotnet build -c Release -p:Install=true`. It always builds against the
   osu! packages on NuGet, so a local build is the same DLL as a release.
 - Releases: push a `v*` tag; `.github/workflows/release.yml` builds, checks and publishes the DLL with an attestation.
-- One DLL works in every lazer from `MinLazerVersion` (2024.312.0, the first on .NET 8) to the newest, release and
+- Don't inherit `OsuRuleset`: `CustomRelaxRuleset` hands everything to a private `OsuRuleset` instead. Inheriting
+  makes it an `ILegacyRuleset`, which lazer only adds while no ruleset in its database has the same online ID, and
+  every custom ruleset has -1: v1.1.0 and older silently never showed up for players with another custom ruleset.
+  When lazer gives `OsuRuleset` a new override, forward it too (compare `OsuRuleset.cs` in ppy/osu).
+- One DLL works in every lazer from `MinLazerVersion` (2026.916.0, the first on .NET 10) to the newest, release and
   tachyon. Keep it that way:
-  - Keep `net8.0`, and `OsuVersion` = `MinLazerVersion`: build against the oldest supported lazer, so it only uses what
-    that already had. Raise both only to use something newer, and say so in the README.
+  - `OsuVersion` is the newest osu! packages, so every override can be forwarded (tachyon's
+    `CreateStatisticsForResults` too). Overriding something an older lazer lacks is fine (it's never called there);
+    calling something it lacks is not.
   - Keep `AnyLazerVersion.targets`: it sets the DLL's osu! reference versions to 0.0.0.0. Without it, lazer's
     resolver hands an older lazer's `osu.Game` to a ruleset built for a newer one, and nothing loads.
-  - Something that is internal or missing in some versions: look it up at runtime, like `OsuModMagnetised` in
-    `OsuModCustomRelax`, instead of referencing it.
+  - `RulesetAPIVersionSupported` returns osu!'s, so a lazer that bumps the API version doesn't refuse the ruleset.
   - Check changes with `tools/CompatCheck` (README, "Checking a lazer version"); CI runs it over a range of versions on
     every push and weekly. Its `latest` job failing means a new lazer broke something.
 - Don't change `ShortName` (`osu-custom-relax`) or the namespace/assembly name: lazer stores scores and settings

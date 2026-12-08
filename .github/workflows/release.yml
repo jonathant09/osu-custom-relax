@@ -41,14 +41,14 @@ jobs:
             out/SHA256.txt
 
   # Loads the built DLL the way lazer does, in each of these lazer versions (tools/CompatCheck): the oldest supported
-  # (MinLazerVersion in the .csproj), the last and first before and after lazer's move to .NET 10, and the newest.
+  # (MinLazerVersion in the .csproj), two later ones without tachyon's new results screen, one with it, and the newest.
   compat:
     needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        osu: ['2024.312.0', '2025.816.0', '2026.730.0', '2026.916.0', '2026.1124.0', 'latest']
+        osu: ['2026.916.0', '2026.1026.0', '2026.1124.0', '2026.1204.0', 'latest']
     steps:
       - uses: actions/checkout@v5
 

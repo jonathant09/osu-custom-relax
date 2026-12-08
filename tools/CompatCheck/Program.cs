@@ -51,6 +51,11 @@ try
     var rulesetType = types.First(t => t.IsPublic && t.IsSubclassOf(typeof(Ruleset)));
     var ruleset = (Ruleset)Activator.CreateInstance(rulesetType)!;
 
+    // RealmRulesetStore adds a legacy ruleset only if no ruleset in lazer's database has its online ID yet. Every
+    // custom ruleset has -1, so any other custom ruleset already there would keep this one out, without an error.
+    if (ruleset is ILegacyRuleset)
+        problems.Add("lazer sees it as a legacy ruleset (ILegacyRuleset, e.g. from inheriting OsuRuleset): it won't be added if any other custom ruleset is already in lazer's database");
+
     string api = ruleset.RulesetAPIVersionSupported;
     if (api != "" && api != Ruleset.CURRENT_RULESET_API_VERSION)
         problems.Add($"RulesetAPIVersionSupported is {api}, this osu! wants {Ruleset.CURRENT_RULESET_API_VERSION}");
