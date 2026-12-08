@@ -49,9 +49,10 @@ gh attestation verify osu.Game.Rulesets.CustomRelax.dll --repo jonathant09/osu-c
 
 ### Which lazer version?
 
-Each release says which osu!lazer version it was built against. Rulesets are tied to lazer's code, so a big lazer
-update can stop it loading (it just won't show up in the toolbar). If that happens, check for a newer release, or
-[build it yourself](#building-from-source) against your lazer.
+Any from **2024.312.0** (March 2024) on, release or tachyon: the same DLL works in all of them. Every build is
+checked against a range of lazer versions, from that one to the newest, and the check runs again every week to catch
+new lazer versions. A future lazer update could still change something the ruleset uses; if it stops showing up in
+the toolbar after an update, check for a newer release.
 
 ## How to play it
 
@@ -129,23 +130,43 @@ git clone https://github.com/jonathant09/osu-custom-relax.git
 cd osu-custom-relax
 ```
 
-**Windows, with osu!lazer installed:** this builds against the DLLs of your installed lazer
-(`%LOCALAPPDATA%\osulazer\current`) and copies the result into `%APPDATA%\osu\rulesets`. Close lazer first, since it
-locks the DLL while running.
+This builds the same DLL as a release, against the osu! packages on NuGet, and on Windows copies it into
+`%APPDATA%\osu\rulesets`. Close lazer first, since it locks the DLL while running.
 
 ```powershell
 dotnet build -c Release -p:Install=true
 ```
 
-**Anywhere else** (macOS, Linux, or without lazer installed): it builds against the osu! packages on NuGet instead,
-for the lazer version set as `OsuVersion` in the `.csproj`. Pass your `rulesets` folder to install it there:
+On macOS or Linux, pass your `rulesets` folder:
 
 ```powershell
 dotnet build -c Release -p:Install=true -p:RulesetsDir="$HOME/.local/share/osu/rulesets"
 ```
 
-Or build without `-p:Install=true` and copy `bin/Release/net10.0/osu.Game.Rulesets.CustomRelax.dll` yourself. Add
-`-p:UseNuGet=true` to use NuGet even with lazer installed, and `-p:OsuVersion=...` for another lazer version.
+Or build without `-p:Install=true` and copy `bin/Release/net8.0/osu.Game.Rulesets.CustomRelax.dll` yourself.
+
+### How it works in every lazer version
+
+- It's built for .NET 8, which lazer used until 2026.916; lazer on .NET 10 runs it as is.
+- It's built against the oldest lazer it supports (`OsuVersion` in the `.csproj`), so it only uses what that version
+  already had.
+- After compiling, `tools/ClearReferenceVersions.cs` makes the DLL accept any version of lazer's assemblies
+  (`AnyLazerVersion.targets` says why). Without that, a ruleset built for a newer lazer doesn't load in an older one.
+
+### Checking a lazer version
+
+`tools/CompatCheck` loads the DLL the way lazer does and compiles every method in it against a given lazer version,
+so it finds anything that version doesn't have. Against a version on NuGet, or your installed lazer:
+
+```powershell
+dotnet run -c Release --project tools/CompatCheck -p:OsuVersion=2026.1124.0 -- bin/Release/net8.0/osu.Game.Rulesets.CustomRelax.dll
+```
+
+```powershell
+dotnet run -c Release --project tools/CompatCheck -p:LazerDir="$env:LOCALAPPDATA\osulazer\current" -- bin/Release/net8.0/osu.Game.Rulesets.CustomRelax.dll
+```
+
+GitHub Actions runs it against a range of versions on every push and every week.
 
 ### Making a release
 
@@ -164,4 +185,7 @@ git push origin v1.0.1
 - `RelaxRulesetIcon.cs`: the ruleset icon, lazer's Relax hand enlarged to the size of the other ruleset icons with
   "RX" under it.
 - `Mods/OsuModCustomRelax.cs`: the mod, based on lazer's `OsuModRelax` (MIT licence, ppy Pty Ltd).
-- `.github/workflows/release.yml`: builds every push, and publishes a release for every `v*` tag.
+- `AnyLazerVersion.targets`, `tools/ClearReferenceVersions.cs`: let the DLL load in any lazer version.
+- `tools/CompatCheck`: checks the DLL against a lazer version.
+- `.github/workflows/release.yml`: builds and checks every push (and weekly), and publishes a release for every `v*`
+  tag.

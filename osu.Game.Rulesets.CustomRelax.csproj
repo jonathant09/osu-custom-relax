@@ -1,39 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- .NET 8, so lazer versions from before its move to .NET 10 (2026.916) can load it too. Newer ones run it as is. -->
+    <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AssemblyName>osu.Game.Rulesets.CustomRelax</AssemblyName>
     <RootNamespace>osu.Game.Rulesets.CustomRelax</RootNamespace>
-    <!-- The installed osu!lazer this builds against. Override with -p:LazerDir=... -->
-    <LazerDir Condition="'$(LazerDir)' == ''">$(LOCALAPPDATA)\osulazer\current</LazerDir>
+    <!-- The osu! packages on NuGet it's built against: the oldest lazer it supports, the first on .NET 8. With
+         AnyLazerVersion.targets the DLL also loads in every newer lazer, which tools/CompatCheck checks. -->
+    <OsuVersion Condition="'$(OsuVersion)' == ''">2024.312.0</OsuVersion>
+    <MinLazerVersion>2024.312.0</MinLazerVersion>
     <RulesetsDir Condition="'$(RulesetsDir)' == ''">$(APPDATA)\osu\rulesets</RulesetsDir>
-    <!-- Without an installed lazer (or with -p:UseNuGet=true, as the release build does), build against the osu!
-         packages on NuGet instead. OsuVersion picks which lazer release. -->
-    <UseNuGet Condition="'$(UseNuGet)' == '' And !Exists('$(LazerDir)\osu.Game.dll')">true</UseNuGet>
-    <OsuVersion Condition="'$(OsuVersion)' == ''">2026.1204.0</OsuVersion>
-  </PropertyGroup>
-
-  <!-- NuGet audit flags some of lazer's own dependencies (ImageSharp, AutoMapper). They're only compiled against and
-       are never shipped: the release is this ruleset's DLL alone, and it runs on the user's own lazer. -->
-  <PropertyGroup Condition="'$(UseNuGet)' == 'true'">
+    <!-- NuGet audit flags some of lazer's own dependencies (ImageSharp, AutoMapper). They're only compiled against and
+         are never shipped: the release is this ruleset's DLL alone, and it runs on the user's own lazer. -->
     <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
   </PropertyGroup>
 
-  <!-- Build against the exact DLLs of your installed lazer. Private=false: lazer already has them. -->
-  <ItemGroup Condition="'$(UseNuGet)' != 'true'">
-    <Reference Include="osu.Game"><HintPath>$(LazerDir)\osu.Game.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="osu.Game.Rulesets.Osu"><HintPath>$(LazerDir)\osu.Game.Rulesets.Osu.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="osu.Framework"><HintPath>$(LazerDir)\osu.Framework.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="osuTK"><HintPath>$(LazerDir)\osuTK.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Realm"><HintPath>$(LazerDir)\Realm.dll</HintPath><Private>false</Private></Reference>
-  </ItemGroup>
-
-  <!-- Only the ruleset's own DLL is ever installed or released; lazer brings everything else. -->
-  <ItemGroup Condition="'$(UseNuGet)' == 'true'">
+  <ItemGroup>
+    <Compile Remove="tools/**" />
+    <!-- Only the ruleset's own DLL is ever installed or released; lazer brings everything else. -->
     <PackageReference Include="ppy.osu.Game.Rulesets.Osu" Version="$(OsuVersion)" />
   </ItemGroup>
+
+  <Import Project="AnyLazerVersion.targets" />
 
   <!-- `dotnet build -c Release -p:Install=true` copies the DLL into lazer's rulesets folder. -->
   <Target Name="InstallRuleset" AfterTargets="Build" Condition="'$(Install)' == 'true'">

@@ -1,6 +1,7 @@
-# Builds the ruleset DLL on every push and pull request. Pushing a tag like v1.0.0 also publishes it as a GitHub
-# release, with a build provenance attestation: proof that the DLL was built by this workflow from this repository's
-# source, which anyone can check with `gh attestation verify`.
+# Builds the ruleset DLL on every push and pull request, and checks it works in a range of osu!lazer versions.
+# Pushing a tag like v1.0.0 also publishes it as a GitHub release, with a build provenance attestation: proof that the
+# DLL was built by this workflow from this repository's source, which anyone can check with `gh attestation verify`.
+# It also runs weekly, so a new lazer version that stops the ruleset working shows up as a failed run.
 name: Build and release
 
 on:
@@ -9,6 +10,8 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -16,10 +19,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write      # create the release
-      id-token: write      # sign the attestation
-      attestations: write  # store the attestation
     steps:
       - uses: actions/checkout@v5
 
@@ -27,9 +26,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # No lazer installed here, so build against the osu! packages on NuGet (OsuVersion in the .csproj).
+      # Against the osu! packages on NuGet (OsuVersion in the .csproj).
       - name: Build
-        run: dotnet build -c Release -p:UseNuGet=true -o out
+        run: dotnet build -c Release -o out
 
       - name: Checksum
         run: sha256sum out/osu.Game.Rulesets.CustomRelax.dll | tee out/SHA256.txt
@@ -41,25 +40,72 @@ jobs:
             out/osu.Game.Rulesets.CustomRelax.dll
             out/SHA256.txt
 
+  # Loads the built DLL the way lazer does, in each of these lazer versions (tools/CompatCheck): the oldest supported
+  # (MinLazerVersion in the .csproj), the last and first before and after lazer's move to .NET 10, and the newest.
+  compat:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        osu: ['2024.312.0', '2025.816.0', '2026.730.0', '2026.916.0', '2026.1124.0', 'latest']
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: osu.Game.Rulesets.CustomRelax
+          path: out
+
+      - name: Check in osu!lazer ${{ matrix.osu }}
+        env:
+          OSU: ${{ matrix.osu }}
+        run: |
+          if [ "$OSU" = latest ]; then
+            OSU=$(curl -fsS https://api.nuget.org/v3-flatcontainer/ppy.osu.game/index.json | jq -r '[.versions[] | select(contains("-") | not)] | last')
+          fi
+          dotnet run -c Release --project tools/CompatCheck -p:OsuVersion=$OSU -- out/osu.Game.Rulesets.CustomRelax.dll
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, compat]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the release
+      id-token: write      # sign the attestation
+      attestations: write  # store the attestation
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: osu.Game.Rulesets.CustomRelax
+          path: out
+
       - name: Attest build provenance
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@v3
         with:
           subject-path: out/osu.Game.Rulesets.CustomRelax.dll
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           sha=$(cut -d' ' -f1 out/SHA256.txt)
-          osu_version=$(sed -n 's:.*<OsuVersion[^>]*>\(.*\)</OsuVersion>.*:\1:p' osu.Game.Rulesets.CustomRelax.csproj)
+          min_version=$(sed -n 's:.*<MinLazerVersion>\(.*\)</MinLazerVersion>.*:\1:p' osu.Game.Rulesets.CustomRelax.csproj)
           cat > notes.md <<EOF
           **Install:** download \`osu.Game.Rulesets.CustomRelax.dll\` below and follow the
           [install steps](https://github.com/${GITHUB_REPOSITORY}#install-no-building-needed).
 
-          Built by GitHub Actions from \`${GITHUB_SHA::7}\` against osu!lazer ${osu_version}
+          Works in osu!lazer ${min_version} and newer, release and tachyon.
+          Built by GitHub Actions from \`${GITHUB_SHA::7}\`
           ([build log](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})).
 
           SHA-256: \`${sha}\`

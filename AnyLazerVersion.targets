@@ -1,0 +1,21 @@
+<Project>
+
+  <!--
+    Lets one build of the ruleset load in any osu!lazer version, older or newer than the one it was built against.
+
+    A DLL records the version of every assembly it was compiled against (osu.Game 2026.1204.0.0, ...). lazer stamps
+    its own assemblies with its version, so on an older lazer the ruleset asks for newer assemblies than there are.
+    .NET then falls back to lazer's own resolver, which matches by name and, for osu.Game.Rulesets.Osu or .Mania,
+    hands over osu.Game instead: every type fails to load and the ruleset never shows up.
+
+    So after compiling, tools/ClearReferenceVersions.cs sets the version of each non-.NET reference (osu.Game,
+    osu.Framework, ...) to 0.0.0.0, which .NET binds to whatever version lazer has. Whether the code then works on
+    that version is down to which lazer APIs it uses: tools/CompatCheck checks that against any version.
+
+    It runs on the compiler's output, before that's copied anywhere. Running it on an already cleared DLL changes nothing.
+  -->
+  <Target Name="ClearReferenceVersions" AfterTargets="CoreCompile">
+    <Exec Command="dotnet run --file &quot;$(MSBuildThisFileDirectory)tools/ClearReferenceVersions.cs&quot; -- &quot;@(IntermediateAssembly->'%(FullPath)')&quot;" />
+  </Target>
+
+</Project>
